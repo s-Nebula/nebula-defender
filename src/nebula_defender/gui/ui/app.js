@@ -247,6 +247,9 @@ async function arrancar(a) {
   api = a;
   enlazar();
   await cargarInfo();
+  // Los botones se activan cuando el puente con Python ya responde (tarda unos segundos al abrir).
+  $("btn-revisar").disabled = false;
+  $("btn-probar").disabled = false;
   const vista = new URLSearchParams(location.search).get("vista");  // solo para capturas de diseño
   if (vista === "resultado") pintarResultado((await api.ver("x")), 4.2);
   else if (vista === "historial") { await cargarHistorial(); mostrar("v-historial"); }
