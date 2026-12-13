@@ -182,14 +182,22 @@ def _volcar(pid: int, m: Mapa, carpeta: Path, max_bytes: int) -> str:
     return str(destino)
 
 
-def escanear(res: Resultado, pids: list[int] | None = None, yara=None, volcar: Path | None = None) -> None:
+def escanear(res: Resultado, pids: list[int] | None = None, yara=None, volcar: Path | None = None,
+             progreso=None, cancelar=None, profundo: bool = False) -> None:
+    """Misma firma que la de Windows. `profundo` todavía no aplica en Linux."""
     propio = os.getpid()
-    for pid in pids or procesos():
-        if pid == propio:
-            continue
+    lista = [p for p in (pids or procesos()) if p != propio]
+    for i, pid in enumerate(lista):
+        if cancelar is not None and cancelar():
+            res.cancelado = True
+            break
         if not (PROC / str(pid)).exists():
             continue
+        if progreso is not None:
+            progreso(i, len(lista), _nombre(pid))
         escanear_proceso(pid, res, yara, volcar)
+    if progreso is not None:
+        progreso(len(lista), len(lista), "")
 
 
 def es_administrador() -> bool:

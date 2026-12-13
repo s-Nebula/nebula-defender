@@ -22,9 +22,13 @@ classifiers = [
 
 [project.optional-dependencies]
 yara = ["yara-python>=4.3"]
+gui = ["pywebview>=5"]
 
 [project.scripts]
 nebula-defender = "nebula_defender.cli:main"
+
+[project.gui-scripts]
+nebula-defender-gui = "nebula_defender.gui.app:main"
 
 [project.urls]
 "Página" = "https://vestasecurity.date/aplicaciones/nebula-defender/"
@@ -37,4 +41,4 @@ version = { attr = "nebula_defender.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-nebula_defender = ["reglas/*.yar"]
+nebula_defender = ["reglas/*.yar", "gui/ui/*"]

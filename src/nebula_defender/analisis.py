@@ -122,3 +122,20 @@ def contenidos_repetidos(cabezas: list[bytes], minimo: int = 3) -> dict[bytes, i
         if not tiene_cabecera_pe(c):
             cuenta[c[:64]] = cuenta.get(c[:64], 0) + 1
     return {k: v for k, v in cuenta.items() if v >= minimo}
+
+
+def descendientes(pares: list[tuple[int, int]], raiz: int) -> set[int]:
+    """PIDs hijos (y nietos…) de `raiz`, a partir de pares (pid, padre). Sirve
+    para no escanear nuestra propia ventana: WebView2 crea procesos hijos que
+    muestran los hallazgos en pantalla."""
+    hijos: dict[int, list[int]] = {}
+    for pid, padre in pares:
+        if pid != padre:
+            hijos.setdefault(padre, []).append(pid)
+    out, pila = set(), [raiz]
+    while pila:
+        for h in hijos.get(pila.pop(), []):
+            if h not in out:
+                out.add(h)
+                pila.append(h)
+    return out

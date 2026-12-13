@@ -46,6 +46,11 @@ _PROT = {
 }
 
 
+def legible(p: int) -> bool:
+    """Se puede leer sin provocar fallos: no es NOACCESS ni GUARD."""
+    return bool(p & 0xEE) and not (p & PAGE_GUARD) and not (p & 0x01)
+
+
 def proteccion_texto(p: int) -> str:
     t = _PROT.get(p & 0xFF, f"0x{p:x}")
     if p & PAGE_GUARD:

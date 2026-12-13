@@ -84,9 +84,9 @@ def cmd_escanear(a) -> int:
     yara = None if a.sin_yara else MotorYara([Path(r) for r in a.reglas] if a.reglas else None)
     if yara is not None and not yara.activo:
         print(f"Aviso: {yara.error}", file=sys.stderr)
-    res = Resultado(yara=bool(yara and yara.activo))
+    res = Resultado(yara=bool(yara and yara.activo), profundo=a.profundo)
     t0 = time.monotonic()
-    plat.escanear(res, pids=a.pid or None, yara=yara, volcar=Path(a.volcar) if a.volcar else None)
+    plat.escanear(res, pids=a.pid or None, yara=yara, volcar=Path(a.volcar) if a.volcar else None, profundo=a.profundo)
     res.fin = _ahora()
     if a.json:
         datos = json.dumps(res.a_dict(__version__), ensure_ascii=False, indent=2)
@@ -139,6 +139,8 @@ def construir() -> argparse.ArgumentParser:
     e.add_argument("--volcar", metavar="CARPETA", help="copia a disco las regiones de gravedad alta o crítica")
     e.add_argument("--reglas", metavar="RUTA", action="append", help="reglas YARA propias (archivo o carpeta)")
     e.add_argument("--sin-yara", action="store_true", help="no usar reglas YARA")
+    e.add_argument("--profundo", action="store_true",
+                   help="pasa las reglas YARA por toda la memoria privada (más lento; solo Windows)")
     e.add_argument("--minima", choices=["crítica", "alta", "media", "baja", "info"], default="media",
                    help="gravedad mínima que se muestra (por defecto: media)")
     e.set_defaults(fn=cmd_escanear)

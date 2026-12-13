@@ -52,6 +52,9 @@ class Resultado:
     procesos_sin_acceso: list[tuple[int, str]] = field(default_factory=list)
     regiones_revisadas: int = 0
     yara: bool = False
+    profundo: bool = False
+    cancelado: bool = False
+    bytes_revisados: int = 0
     inicio: str = field(default_factory=lambda: _ahora())
     fin: str = ""
 
@@ -79,6 +82,9 @@ class Resultado:
             "procesos_sin_acceso": [{"pid": p, "proceso": n} for p, n in self.procesos_sin_acceso],
             "regiones_revisadas": self.regiones_revisadas,
             "yara": self.yara,
+            "profundo": self.profundo,
+            "cancelado": self.cancelado,
+            "bytes_revisados": self.bytes_revisados,
             "conteo": self.conteo(),
             "hallazgos": [h.a_dict() for h in self.ordenados()],
         }

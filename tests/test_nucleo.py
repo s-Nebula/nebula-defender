@@ -149,3 +149,58 @@ class Integracion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Interfaz(unittest.TestCase):
+    """Lo que la ventana usa, sin abrir la ventana."""
+
+    def _datos(self):
+        r = Resultado()
+        r.agregar(Hallazgo("pe-en-memoria", "PE", "crítica", 7, "svchost.exe", "d"))
+        r.agregar(Hallazgo("memoria-privada-ejecutable", "M", "baja", 8, "msedge.exe", "d"))
+        return r.a_dict("0.0")
+
+    def test_explicar(self):
+        from nebula_defender import explicar
+
+        d = explicar.resultado(self._datos())
+        self.assertEqual(d["veredicto"]["color"], "rojo")
+        self.assertIn("svchost.exe", d["hallazgos"][0]["simple_texto"])
+        self.assertEqual(d["hallazgos"][0]["simple_nivel"], "Peligro")
+        self.assertEqual(explicar.veredicto({})["color"], "verde")
+        self.assertEqual(explicar.veredicto({"media": 2})["color"], "ambar")
+
+    def test_informe_html_escapa(self):
+        from nebula_defender import explicar, informe_html
+
+        d = self._datos()
+        d["hallazgos"][0]["proceso"] = "<script>alert(1)</script>"
+        html = informe_html.generar(explicar.resultado(d))
+        self.assertNotIn("<script>alert", html)
+        self.assertIn("&lt;script&gt;", html)
+
+    def test_descendientes(self):
+        self.assertEqual(analisis.descendientes([(10, 1), (11, 10), (12, 11), (13, 1)], 10), {11, 12})
+        self.assertEqual(analisis.descendientes([(5, 5)], 5), set())  # ciclo: PID que es su propio padre
+
+    @unittest.skipUnless(sys.platform.startswith("linux") or os.name == "nt", "solo Windows o Linux")
+    def test_api_escaneo_y_prueba(self):
+        import tempfile
+
+        from nebula_defender.gui import app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["LOCALAPPDATA"] = tmp
+            api = app.Api()
+            self.assertTrue(api.info()["version"])
+            for modo in ("rapida", "prueba"):
+                self.assertTrue(api.iniciar(modo))
+                for _ in range(300):
+                    e = api.estado()
+                    if e["fase"] in ("terminado", "error"):
+                        break
+                    time.sleep(0.1)
+                self.assertEqual(e["fase"], "terminado", e.get("error"))
+            self.assertTrue(e["resultado"]["prueba_superada"])
+            self.assertEqual(len(api.historial()), 1)  # la prueba no se guarda en el historial
+            self.assertFalse(api.abrir_enlace("https://malo.example/"))

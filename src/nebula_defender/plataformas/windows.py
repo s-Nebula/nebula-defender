@@ -50,12 +50,19 @@ def _referencias_defensa() -> list[tuple[str, str, str, int, bytes]]:
 
 
 def escanear(res: Resultado, pids: list[int] | None = None, yara=None, volcar: Path | None = None,
-             max_bytes: int = 64 << 20) -> None:
+             max_bytes: int = 64 << 20, progreso=None, cancelar=None, profundo: bool = False) -> None:
+    """`progreso(hechos, total, nombre)` se llama antes de cada proceso; si
+    `cancelar()` devuelve True se detiene. `profundo` pasa las reglas YARA por
+    toda la memoria privada legible, no solo por las regiones sospechosas."""
     w.activar_sedebug()
     propio = os.getpid()
     todos = w.procesos()
+    # Si se piden PIDs concretos (p. ej. el simulador, que es hijo nuestro) no se
+    # excluyen los descendientes; en un escaneo completo sí.
+    excluir = {0, 4, propio} | (set() if pids else analisis.descendientes([(p.pid, p.padre) for p in todos], propio))
     if pids:
         todos = [p for p in todos if p.pid in set(pids)]
+    todos = [p for p in todos if p.pid not in excluir]
     hilos = w.hilos()
     referencias = _referencias_defensa()
     bases_locales = {}
@@ -63,13 +70,20 @@ def escanear(res: Resultado, pids: list[int] | None = None, yara=None, volcar: P
         h_mod = w.k32.GetModuleHandleW(dll)
         if h_mod:
             bases_locales[dll] = h_mod
-    for p in todos:
-        if p.pid in (0, 4, propio):
-            continue
-        _escanear_proceso(p, res, hilos.get(p.pid, []), referencias, bases_locales, yara, volcar, max_bytes)
+    for i, p in enumerate(todos):
+        if cancelar is not None and cancelar():
+            res.cancelado = True
+            break
+        if progreso is not None:
+            progreso(i, len(todos), p.nombre)
+        _escanear_proceso(p, res, hilos.get(p.pid, []), referencias, bases_locales, yara, volcar, max_bytes,
+                          profundo, cancelar)
+    if progreso is not None:
+        progreso(len(todos), len(todos), "")
 
 
-def _escanear_proceso(p: w.Proceso, res: Resultado, tids: list[int], referencias, bases_locales, yara, volcar, max_bytes) -> None:
+def _escanear_proceso(p: w.Proceso, res: Resultado, tids: list[int], referencias, bases_locales, yara, volcar, max_bytes,
+                      profundo: bool = False, cancelar=None) -> None:
     h = w.abrir(p.pid)
     if not h:
         res.procesos_sin_acceso.append((p.pid, p.nombre))
@@ -194,8 +208,34 @@ def _escanear_proceso(p: w.Proceso, res: Resultado, tids: list[int], referencias
                           "no vea los scripts o el registro de eventos. Algunos productos de seguridad legítimos también los "
                           "modifican: compara con otros procesos.", "T1562.001", None,
                           f"en memoria: {remoto.hex(' ')}  |  original: {original.hex(' ')}", dir_=dir_)
+
+        # 6. Revisión a fondo: firmas YARA en toda la memoria privada legible.
+        if profundo and yara is not None and yara.activo:
+            ya = set(marcadas)
+            for r in regiones:
+                if cancelar is not None and cancelar():
+                    break
+                if r.tipo != w.MEM_PRIVATE or not w.legible(r.proteccion) or r.base_asignacion in ya:
+                    continue
+                if r.tamano > _MAX_REGION_PROFUNDO:
+                    continue
+                datos = w.leer(h, r.base, r.tamano)
+                res.bytes_revisados += len(datos)
+                for regla, desc, grav in yara.buscar(datos):
+                    detalle = f"La regla «{regla}» ({desc}) coincide con esta memoria."
+                    if not r.ejecutable:
+                        grav = bajar(grav, 2 if jit else 1)
+                        detalle += (" Está en memoria de datos, no de código: puede ser solo texto (por ejemplo, una página web "
+                                    "o un documento que menciona la herramienta).")
+                    nuevo("firma-en-memoria", f"Firma de {regla} en memoria", grav, detalle, "", r,
+                          analisis.vista_previa(datos[:4096]))
     finally:
         w.cerrar(h)
+
+
+# En la revisión a fondo no se leen regiones más grandes que esto (montículos
+# enormes de navegadores o bases de datos): el escaneo se haría eterno.
+_MAX_REGION_PROFUNDO = 32 << 20
 
 
 def _volcar(h, pid: int, r: w.Region, carpeta: Path, max_bytes: int, datos: bytes = b"") -> str:

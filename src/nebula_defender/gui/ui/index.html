@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nebula Defender</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><img src="simbolo.svg" alt="" width="30" height="30"><span>Nebula Defender</span></div>
+  <nav class="pestanas" aria-label="Secciones">
+    <button class="pestana activa" data-vista="revisar">Revisar</button>
+    <button class="pestana" data-vista="historial">Historial</button>
+    <button class="pestana" data-vista="acerca">Acerca de</button>
+  </nav>
+  <span class="version" id="version"></span>
+</header>
+
+<main>
+  <!-- REVISAR · inicio -->
+  <section class="vista" id="v-inicio">
+    <div class="aviso oculto" id="aviso-admin">
+      Nebula Defender no tiene permisos de administrador: solo podrá revisar tus propios programas. Ciérralo y ábrelo de nuevo aceptando el permiso de Windows.
+    </div>
+    <div class="portada">
+      <div class="portada-texto">
+        <h1>Revisa la memoria de tu equipo</h1>
+        <p class="lead">Los ataques modernos se esconden en la memoria de programas legítimos y no dejan archivos. Nebula Defender los busca ahí, sin tocar nada.</p>
+        <div class="modos" role="radiogroup" aria-label="Tipo de revisión">
+          <label class="modo">
+            <input type="radio" name="modo" value="rapida" checked>
+            <span class="modo-cuerpo">
+              <b>Revisión rápida</b>
+              <span>Unos segundos. Busca código inyectado en todos los programas abiertos.</span>
+            </span>
+          </label>
+          <label class="modo">
+            <input type="radio" name="modo" value="profunda">
+            <span class="modo-cuerpo">
+              <b>Revisión a fondo</b>
+              <span>Varios minutos. Además busca huellas de herramientas de ataque conocidas en toda la memoria.</span>
+            </span>
+          </label>
+        </div>
+        <div class="acciones">
+          <button class="btn primario" id="btn-revisar">Revisar mi equipo</button>
+          <button class="btn enlace" id="btn-probar">Probar que funciona</button>
+        </div>
+        <p class="ultimo" id="ultimo"></p>
+      </div>
+      <ul class="garantias">
+        <li><b>Solo mira.</b> No cierra programas, no borra archivos y no cambia nada.</li>
+        <li><b>No sale nada de tu equipo.</b> No usa internet ni envía datos a nadie.</li>
+        <li><b>Complementa a tu antivirus.</b> No lo reemplaza: déjalo activo.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- REVISAR · escaneando -->
+  <section class="vista oculto" id="v-escaneo" aria-live="polite">
+    <div class="escaneo">
+      <p class="rotulo" id="esc-modo">Revisión rápida</p>
+      <h1 id="esc-titulo">Preparando la revisión…</h1>
+      <div class="progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barra">
+        <div class="progreso-relleno" id="barra-relleno"></div>
+      </div>
+      <div class="esc-datos">
+        <span id="esc-pct">0 %</span>
+        <span id="esc-cuenta"></span>
+        <span id="esc-tiempo"></span>
+      </div>
+      <p class="esc-proceso">Revisando <span class="mono" id="esc-proceso">—</span></p>
+      <p class="esc-graves oculto" id="esc-graves"></p>
+      <button class="btn secundario" id="btn-cancelar">Cancelar</button>
+    </div>
+  </section>
+
+  <!-- REVISAR · resultado -->
+  <section class="vista oculto" id="v-resultado">
+    <div class="veredicto" id="veredicto">
+      <div>
+        <p class="rotulo" id="res-modo"></p>
+        <h1 id="ver-titulo"></h1>
+        <p id="ver-texto"></p>
+      </div>
+      <div class="res-acciones">
+        <button class="btn secundario" id="btn-guardar">Guardar informe</button>
+        <button class="btn primario" id="btn-otra">Revisar de nuevo</button>
+      </div>
+    </div>
+    <dl class="cifras">
+      <div><dt>Programas revisados</dt><dd id="c-procesos">0</dd></div>
+      <div><dt>Hallazgos importantes</dt><dd id="c-importantes">0</dd></div>
+      <div><dt>Protegidos por Windows</dt><dd id="c-sinacceso">0</dd></div>
+      <div><dt>Duración</dt><dd id="c-tiempo">—</dd></div>
+    </dl>
+    <div id="lista-importantes"></div>
+    <details class="menores oculto" id="menores">
+      <summary id="menores-titulo"></summary>
+      <p class="nota">Son cosas que los navegadores, .NET, Java y el propio Windows hacen normalmente. Las mostramos por transparencia.</p>
+      <div id="lista-menores"></div>
+    </details>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section class="vista oculto" id="v-historial">
+    <div class="titulo-seccion">
+      <h1>Historial</h1>
+      <button class="btn enlace" id="btn-borrar-historial">Borrar historial</button>
+    </div>
+    <p class="nota">Las revisiones se guardan solo en este equipo.</p>
+    <div id="lista-historial"></div>
+  </section>
+
+  <!-- ACERCA DE -->
+  <section class="vista oculto" id="v-acerca">
+    <div class="acerca">
+      <img src="simbolo.svg" alt="" width="88" height="88">
+      <h1>Nebula Defender</h1>
+      <p class="mono" id="acerca-version"></p>
+      <p>Busca código inyectado en la memoria de los programas: shellcode, programas escondidos, procesos disfrazados y protecciones de Windows desactivadas.</p>
+      <p>Hecho por Nebula Auditor · FORBIDDEN S.A.S. (Colombia). Software libre bajo la licencia GPL-3.0, sin garantía. Úsalo solo en equipos propios o con autorización.</p>
+      <p class="enlaces">
+        <a href="#" data-url="https://vestasecurity.date/aplicaciones/nebula-defender/">Página</a>
+        <a href="#" data-url="https://github.com/s-Nebula/nebula-defender">Código fuente</a>
+        <a href="#" data-url="https://vestasecurity.date/aplicaciones/nebula-defender/terminos/">Términos de uso</a>
+        <a href="#" data-url="https://vestasecurity.date/aplicaciones/nebula-defender/privacidad/">Privacidad</a>
+      </p>
+      <p class="nota" id="acerca-yara"></p>
+    </div>
+  </section>
+</main>
+
+<template id="t-hallazgo">
+  <article class="hallazgo">
+    <div class="h-cabeza">
+      <span class="nivel"></span>
+      <span class="h-proceso mono"></span>
+    </div>
+    <h2 class="h-titulo"></h2>
+    <p class="h-texto"></p>
+    <p class="h-hacer"><b>Qué hacer:</b> <span></span></p>
+    <details class="h-tecnico">
+      <summary>Detalles técnicos</summary>
+      <dl></dl>
+    </details>
+  </article>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
