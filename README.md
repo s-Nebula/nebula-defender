@@ -32,11 +32,39 @@ Sin dependencias: Python 3.10 o superior y `ctypes`. YARA es opcional.
 
 ## Instalación
 
+### Windows 10/11 (64 bits): `.exe`
+
+Descarga **[Nebula-Defender-0.1.0-Windows.zip](https://github.com/s-Nebula/nebula-defender/releases/download/v0.1.0/Nebula-Defender-0.1.0-Windows.zip)** (9,2 MB) desde la [página del release](https://github.com/s-Nebula/nebula-defender/releases/tag/v0.1.0). No necesita Python y trae las reglas YARA.
+
+SHA-256: `0ec49221ec45f64cb0c7b044a4c25b2a4fa8e80b2565d15ee3091b4d901d198a`
+
+Para comprobar la descarga en PowerShell:
+
+```powershell
+(Get-FileHash .\Nebula-Defender-0.1.0-Windows.zip -Algorithm SHA256).Hash
+```
+
+Descomprime la carpeta, abre PowerShell **como administrador** dentro de ella y usa `.\nebula-defender.exe` en lugar de `nebula-defender` en los ejemplos de abajo. Es una herramienta de terminal: con doble clic se abre y se cierra.
+
+> El `.exe` todavía no está firmado digitalmente, así que Windows SmartScreen puede advertir al abrirlo. Si prefieres no usarlo, instala desde el código con pip.
+
+### Linux, o Windows con Python 3.10+
+
 ```bash
 pip install "nebula-defender[yara] @ git+https://github.com/s-Nebula/nebula-defender"
 ```
 
 Sin YARA: `pip install git+https://github.com/s-Nebula/nebula-defender`.
+
+### Compilar el `.exe` tú mismo
+
+En Windows, con el paquete instalado (`pip install .[yara] pyinstaller`), desde `empaquetado/windows/`:
+
+```powershell
+python -m PyInstaller --noconfirm --clean nebula-defender.spec
+```
+
+El resultado queda en `dist/nebula-defender/`.
 
 ## Uso
 
@@ -81,7 +109,7 @@ El simulador hace, **dentro de su propio proceso**, lo mismo que deja un implant
 
 ## Hoja de ruta
 
-- `.exe` firmado para Windows y paquete para Linux.
+- Firma digital del `.exe` de Windows y paquete para Linux.
 - Comparar la sección de código de cada módulo con su archivo en disco (*module stomping*).
 - Pilas de llamadas de los hilos (*return addresses* fuera de módulos).
 - Importar el informe JSON en NEBULA AUDITOR como hallazgos del encargo.
