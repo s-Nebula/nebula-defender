@@ -17,13 +17,13 @@ Hecho por [Nebula Auditor](https://vestasecurity.date/aplicaciones/nebula-defend
 | Hilos que arrancan en memoria sin archivo detrás | alta | T1055 |
 | AMSI o ETW parcheados en memoria (`AmsiScanBuffer`, `EtwEventWrite`…) | alta | T1562.001 |
 | Linux: programa que corre desde `memfd`, binario borrado mientras corre, `LD_PRELOAD` | alta / media | T1620, T1574.006 |
-| Reglas YARA (Meterpreter, Cobalt Strike, Mimikatz, Sliver, shellcode típico) sobre las regiones sospechosas | según la regla | — |
+| Reglas YARA (Meterpreter, Cobalt Strike, Mimikatz, Sliver, shellcode típico) sobre las regiones sospechosas, o sobre toda la memoria privada en la revisión a fondo | según la regla | — |
 
 Para no llenar el informe de ruido, baja la gravedad cuando el proceso tiene un compilador JIT (navegadores, .NET, Java, Node, PowerShell) o cuando la misma región se repite idéntica muchas veces (trampolines del sistema). Un hilo vivo dentro de una región sospechosa la sube.
 
 ## Cómo funciona
 
-Todo ocurre en modo usuario y **solo lee**. No instala drivers, no cierra procesos, no modifica memoria ni envía nada a internet.
+Todo ocurre en modo usuario y **solo lee**. No instala drivers, no cierra procesos, no modifica memoria y no envía a internet nada de lo que revisa o encuentra; la única conexión es la búsqueda de actualizaciones de la ventana, que se puede desactivar.
 
 - **Windows:** recorre los procesos con `CreateToolhelp32Snapshot`, mapea su memoria con `VirtualQueryEx`, lee lo necesario con `ReadProcessMemory`, consulta el PEB y el arranque de cada hilo con `NtQueryInformationProcess`/`NtQueryInformationThread`, y compara `amsi.dll`/`ntdll.dll` de cada proceso con la copia limpia del suyo. Pide `SeDebugPrivilege` para poder leer servicios.
 - **Linux:** lee `/proc/<pid>/maps`, `/proc/<pid>/mem`, `/proc/<pid>/exe` y `/proc/<pid>/environ`.
@@ -34,7 +34,11 @@ Sin dependencias: Python 3.10 o superior y `ctypes`. YARA es opcional.
 
 ### Windows 10/11 (64 bits): instalador
 
-Descarga el instalador desde la [página de releases](https://github.com/s-Nebula/nebula-defender/releases), ábrelo y sigue los pasos. Crea el acceso «Nebula Defender» en el menú Inicio y en el Escritorio. Al abrirlo, Windows pide permiso de administrador: sin él solo se pueden revisar tus propios programas.
+**[⬇ Descargar Nebula-Defender-0.2.0-Instalador.exe](https://github.com/s-Nebula/nebula-defender/releases/download/v0.2.0/Nebula-Defender-0.2.0-Instalador.exe)** (12,3 MB) · [notas de la versión](https://github.com/s-Nebula/nebula-defender/releases/tag/v0.2.0) · [página de la app](https://vestasecurity.date/aplicaciones/nebula-defender/)
+
+SHA-256: `3dc609b329c86446d1b3f9f533c53eef6c838ddfc84d3e0471b984c3658710b4`
+
+Ábrelo y sigue los pasos. Crea el acceso «Nebula Defender» en el menú Inicio y en el Escritorio. Al abrirlo, Windows pide permiso de administrador: sin él solo se pueden revisar tus propios programas.
 
 La ventana tiene dos botones: **Revisar mi equipo** (rápida o a fondo) y **Probar que funciona**, que lanza el simulador inofensivo y comprueba que lo detecta. Los resultados se explican en lenguaje sencillo, con qué hacer en cada caso; los detalles técnicos están plegados debajo.
 
@@ -44,7 +48,7 @@ Necesita Microsoft Edge WebView2, que ya viene en Windows 11 y en casi todos los
 
 La herramienta de terminal también queda instalada: `C:\Program Files\Nebula Defender\nebula-defender.exe`.
 
-> El instalador todavía no está firmado digitalmente, así que Windows SmartScreen puede advertir al abrirlo («Más información» → «Ejecutar de todas formas»). Puedes comprobar su huella SHA-256 con la que aparece en el release.
+> El instalador todavía no está firmado digitalmente, así que Windows SmartScreen puede advertir al abrirlo («Más información» → «Ejecutar de todas formas»). Antes de abrirlo puedes comprobar que es el original: en PowerShell, `Get-FileHash .\Nebula-Defender-0.2.0-Instalador.exe` debe mostrar la huella SHA-256 de arriba.
 
 La versión 0.1.0 (solo terminal, en zip) sigue en su [release](https://github.com/s-Nebula/nebula-defender/releases/tag/v0.1.0).
 
