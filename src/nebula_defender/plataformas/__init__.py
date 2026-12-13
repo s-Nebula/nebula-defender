@@ -1,0 +1,1 @@
+"""Escáneres por sistema operativo."""

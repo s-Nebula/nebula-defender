@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nebula-defender"
+dynamic = ["version"]
+description = "Busca código inyectado en la memoria RAM de Windows y Linux: shellcode, implantes, process hollowing y AMSI parcheado."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Nebula Auditor · FORBIDDEN S.A.S.", email = "nebulagnu@proton.me" }]
+keywords = ["memoria", "malware", "forense", "shellcode", "yara", "dfir", "blue-team"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Security",
+  "Natural Language :: Spanish",
+]
+
+[project.optional-dependencies]
+yara = ["yara-python>=4.3"]
+
+[project.scripts]
+nebula-defender = "nebula_defender.cli:main"
+
+[project.urls]
+"Página" = "https://vestasecurity.date/aplicaciones/nebula-defender/"
+"Código" = "https://github.com/s-Nebula/nebula-defender"
+
+[tool.setuptools.dynamic]
+version = { attr = "nebula_defender.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+nebula_defender = ["reglas/*.yar"]
