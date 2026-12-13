@@ -4,7 +4,7 @@ Busca **código inyectado en la memoria RAM** de Windows y Linux: shellcode, imp
 
 Hecho por [Nebula Auditor](https://vestasecurity.date/aplicaciones/nebula-defender/) (FORBIDDEN S.A.S., Colombia). Código abierto bajo GPL-3.0.
 
-> **Prototipo (0.1).** Nebula Defender es un escáner que se ejecuta cuando tú quieres. No es un antivirus residente, no bloquea nada y no reemplaza a Microsoft Defender ni a tu EDR. Úsalo como segunda opinión: «¿hay algo raro en la memoria de este equipo ahora mismo?».
+> **Prototipo (0.2).** Nebula Defender es un escáner que se ejecuta cuando tú quieres. No es un antivirus residente, no bloquea nada y no reemplaza a Microsoft Defender ni a tu EDR. Úsalo como segunda opinión: «¿hay algo raro en la memoria de este equipo ahora mismo?».
 
 ## Qué detecta
 
@@ -32,21 +32,19 @@ Sin dependencias: Python 3.10 o superior y `ctypes`. YARA es opcional.
 
 ## Instalación
 
-### Windows 10/11 (64 bits): `.exe`
+### Windows 10/11 (64 bits): instalador
 
-Descarga **[Nebula-Defender-0.1.0-Windows.zip](https://github.com/s-Nebula/nebula-defender/releases/download/v0.1.0/Nebula-Defender-0.1.0-Windows.zip)** (9,2 MB) desde la [página del release](https://github.com/s-Nebula/nebula-defender/releases/tag/v0.1.0). No necesita Python y trae las reglas YARA.
+Descarga el instalador desde la [página de releases](https://github.com/s-Nebula/nebula-defender/releases), ábrelo y sigue los pasos. Crea el acceso «Nebula Defender» en el menú Inicio y en el Escritorio. Al abrirlo, Windows pide permiso de administrador: sin él solo se pueden revisar tus propios programas.
 
-SHA-256: `0ec49221ec45f64cb0c7b044a4c25b2a4fa8e80b2565d15ee3091b4d901d198a`
+La ventana tiene dos botones: **Revisar mi equipo** (rápida o a fondo) y **Probar que funciona**, que lanza el simulador inofensivo y comprueba que lo detecta. Los resultados se explican en lenguaje sencillo, con qué hacer en cada caso; los detalles técnicos están plegados debajo.
 
-Para comprobar la descarga en PowerShell:
+Necesita Microsoft Edge WebView2, que ya viene en Windows 11 y en casi todos los Windows 10 al día. Si falta, el instalador avisa y abre la página de descarga.
 
-```powershell
-(Get-FileHash .\Nebula-Defender-0.1.0-Windows.zip -Algorithm SHA256).Hash
-```
+La herramienta de terminal también queda instalada: `C:\Program Files\Nebula Defender\nebula-defender.exe`.
 
-Descomprime la carpeta, abre PowerShell **como administrador** dentro de ella y usa `.\nebula-defender.exe` en lugar de `nebula-defender` en los ejemplos de abajo. Es una herramienta de terminal: con doble clic se abre y se cierra.
+> El instalador todavía no está firmado digitalmente, así que Windows SmartScreen puede advertir al abrirlo («Más información» → «Ejecutar de todas formas»). Puedes comprobar su huella SHA-256 con la que aparece en el release.
 
-> El `.exe` todavía no está firmado digitalmente, así que Windows SmartScreen puede advertir al abrirlo. Si prefieres no usarlo, instala desde el código con pip.
+La versión 0.1.0 (solo terminal, en zip) sigue en su [release](https://github.com/s-Nebula/nebula-defender/releases/tag/v0.1.0).
 
 ### Linux, o Windows con Python 3.10+
 
@@ -56,15 +54,16 @@ pip install "nebula-defender[yara] @ git+https://github.com/s-Nebula/nebula-defe
 
 Sin YARA: `pip install git+https://github.com/s-Nebula/nebula-defender`.
 
-### Compilar el `.exe` tú mismo
+### Compilar el instalador tú mismo
 
-En Windows, con el paquete instalado (`pip install .[yara] pyinstaller`), desde `empaquetado/windows/`:
+En Windows, con el paquete instalado (`pip install .[yara,gui] pyinstaller`) e [Inno Setup 6](https://jrsoftware.org/isinfo.php), desde `empaquetado/windows/` (copia ahí `LICENSE` como `LICENSE.txt`):
 
 ```powershell
 python -m PyInstaller --noconfirm --clean nebula-defender.spec
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" instalador.iss
 ```
 
-El resultado queda en `dist/nebula-defender/`.
+Los ejecutables quedan en `dist/NebulaDefender/` y el instalador en `salida/`.
 
 ## Uso
 
@@ -77,6 +76,7 @@ nebula-defender escanear --pid 4120           # un solo proceso
 nebula-defender escanear --json informe.json  # informe para guardar o importar en otra herramienta
 nebula-defender escanear --volcar volcados/   # copia a disco las regiones altas o críticas para analizarlas
 nebula-defender escanear --reglas mis-reglas/ # tus propias reglas YARA
+nebula-defender escanear --profundo           # YARA en toda la memoria privada (Windows)
 nebula-defender reglas                        # comprueba las reglas incluidas
 ```
 

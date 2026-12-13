@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.2.0 — 2026-12-13
+
+Versión para usuarios normales en Windows.
+
+- **Ventana** (`NebulaDefender.exe`, pywebview + Edge WebView2): revisión rápida o a fondo, barra de progreso con el programa que se revisa, cancelar, resultados en lenguaje sencillo con «qué hacer», detalles técnicos plegados, historial local e informe HTML para guardar.
+- **«Probar que funciona»**: lanza el simulador inofensivo, lo revisa y muestra «Prueba superada».
+- **Instalador** (`Nebula-Defender-0.2.0-Instalador.exe`, Inno Setup): en español, menú Inicio, acceso en el Escritorio, desinstalador, comprueba WebView2 y pide permisos de administrador.
+- **Revisión a fondo** (`--profundo` en la terminal): reglas YARA en toda la memoria privada legible; si la firma está en memoria de datos (no de código) baja de gravedad.
+- El escaneo informa el progreso y se puede cancelar; no revisa los procesos hijos de la propia ventana.
+- `nebula-defender.exe` (terminal) sigue incluido para usuarios avanzados.
+
 ## 0.1.0 — 2026-12-13
 
 Primer prototipo. `.exe` para Windows en el release v0.1.0.
