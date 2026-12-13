@@ -204,3 +204,55 @@ class Interfaz(unittest.TestCase):
             self.assertTrue(e["resultado"]["prueba_superada"])
             self.assertEqual(len(api.historial()), 1)  # la prueba no se guarda en el historial
             self.assertFalse(api.abrir_enlace("https://malo.example/"))
+
+
+class Actualizaciones(unittest.TestCase):
+    URL = "https://github.com/s-Nebula/nebula-defender/releases/download/v9.0.0/Nebula-Defender-9.0.0-Instalador.exe"
+
+    def _m(self, **cambios):
+        m = {"version": "9.0.0", "windows": {"url": self.URL, "sha256": "a" * 64, "bytes": 10}}
+        m["windows"].update(cambios)
+        return m
+
+    def test_versiones(self):
+        from nebula_defender.actualizar import a_tupla, es_mas_nueva
+
+        self.assertEqual(a_tupla("0.10.2"), (0, 10, 2))
+        self.assertTrue(es_mas_nueva("0.10.0", "0.9.9"))
+        self.assertFalse(es_mas_nueva("0.2.0", "0.2.0"))
+        self.assertFalse(es_mas_nueva("0.1.9", "0.2.0"))
+
+    def test_manifiesto_rechaza_origen_ajeno(self):
+        from nebula_defender.actualizar import ErrorActualizacion, validar_manifiesto
+
+        self.assertEqual(validar_manifiesto(self._m())["version"], "9.0.0")
+        for malo in ("https://evil.example/x.exe", "http://github.com/s-Nebula/nebula-defender/releases/download/x.exe",
+                     "https://github.com/s-Nebula/nebula-defender/releases/download/../../otro/x.exe",
+                     "https://github.com/otro/nebula-defender/releases/download/v1/x.exe"):
+            with self.assertRaises(ErrorActualizacion, msg=malo):
+                validar_manifiesto(self._m(url=malo))
+        with self.assertRaises(ErrorActualizacion):
+            validar_manifiesto(self._m(sha256="xyz"))
+
+    def test_descarga_verifica_huella(self):
+        import hashlib
+        import io
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from nebula_defender import actualizar
+
+        contenido = b"instalador de prueba" * 1000
+        bueno = hashlib.sha256(contenido).hexdigest()
+
+        class Resp(io.BytesIO):
+            headers = {"Content-Length": str(len(contenido))}
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(actualizar, "_abrir", lambda u, t: Resp(contenido)):
+            info = actualizar.validar_manifiesto(self._m(sha256=bueno))
+            ruta = actualizar.descargar(info, Path(tmp))
+            self.assertEqual(ruta.read_bytes(), contenido)
+            with self.assertRaises(actualizar.ErrorActualizacion):
+                actualizar.descargar(actualizar.validar_manifiesto(self._m(url=self.URL.replace("9.0.0", "9.0.1"), sha256="b" * 64)), Path(tmp))
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [ruta.name])  # no queda basura

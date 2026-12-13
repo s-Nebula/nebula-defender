@@ -17,6 +17,19 @@
 </header>
 
 <main>
+  <!-- Aviso de actualización: se ve en todas las secciones -->
+  <div class="novedad oculto" id="novedad" role="status">
+    <div class="novedad-texto">
+      <b id="nov-titulo"></b>
+      <span id="nov-detalle"></span>
+      <div class="nov-barra oculto" id="nov-barra"><div id="nov-relleno"></div></div>
+      <ul class="nov-notas oculto" id="nov-notas"></ul>
+    </div>
+    <div class="novedad-acciones">
+      <button class="btn enlace" id="btn-nov-notas">Qué cambia</button>
+      <button class="btn primario" id="btn-instalar" disabled>Instalar ahora</button>
+    </div>
+  </div>
   <!-- REVISAR · inicio -->
   <section class="vista" id="v-inicio">
     <div class="aviso oculto" id="aviso-admin">
@@ -50,7 +63,7 @@
       </div>
       <ul class="garantias">
         <li><b>Solo mira.</b> No cierra programas, no borra archivos y no cambia nada.</li>
-        <li><b>No sale nada de tu equipo.</b> No usa internet ni envía datos a nadie.</li>
+        <li><b>No sale nada de tu equipo.</b> Lo que revisa y encuentra se queda aquí. Solo se conecta para buscar actualizaciones.</li>
         <li><b>Complementa a tu antivirus.</b> No lo reemplaza: déjalo activo.</li>
       </ul>
     </div>
@@ -127,6 +140,12 @@
         <a href="#" data-url="https://vestasecurity.date/aplicaciones/nebula-defender/privacidad/">Privacidad</a>
       </p>
       <p class="nota" id="acerca-yara"></p>
+      <div class="ajuste">
+        <h2>Actualizaciones</h2>
+        <label class="casilla"><input type="checkbox" id="chk-auto" checked> Buscar y descargar actualizaciones automáticamente</label>
+        <p class="nota">Al abrirse, Nebula Defender consulta si hay una versión nueva en vestasecurity.date. No envía nada de tu equipo. La descarga se verifica con su huella SHA-256 antes de instalarla.</p>
+        <div class="acciones-act"><button class="btn" id="btn-buscar-act">Buscar ahora</button> <span class="nota" id="act-estado"></span></div>
+      </div>
     </div>
   </section>
 </main>

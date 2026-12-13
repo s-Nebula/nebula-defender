@@ -43,6 +43,7 @@ async function cargarInfo() {
   $("version").textContent = `v${i.version}`;
   $("acerca-version").textContent = `Versión ${i.version}`;
   $("aviso-admin").classList.toggle("oculto", i.admin);
+  $("chk-auto").checked = i.auto_actualizar !== false;
   $("acerca-yara").textContent = i.yara ? "Reglas YARA activas." : "Reglas YARA no disponibles: la revisión a fondo no busca firmas.";
   const u = i.ultimo;
   $("ultimo").textContent = u
@@ -86,11 +87,11 @@ async function actualizar() {
   }
   $("esc-tiempo").textContent = duracion(e.segundos);
   if (e.fase === "terminado") {
-    clearInterval(sondeo);
+    clearInterval(sondeo); sondeo = null;
     pintarResultado(e.resultado, e.segundos);
     cargarInfo();
   } else if (e.fase === "error") {
-    clearInterval(sondeo);
+    clearInterval(sondeo); sondeo = null;
     pintarError(e.error);
   }
 }
@@ -158,6 +159,72 @@ function pintarError(msg) {
   mostrar("v-resultado");
 }
 
+/* ---------- actualizaciones ---------- */
+let sondeoAct = null;
+function mb(b) { return (b / 1048576).toLocaleString("es-CO", { maximumFractionDigits: 1 }); }
+
+async function vigilarActualizacion(manual) {
+  if (manual) await api.buscar_actualizacion(true);
+  else await api.buscar_actualizacion();
+  clearInterval(sondeoAct);
+  sondeoAct = setInterval(pintarActualizacion, 700);
+  pintarActualizacion();
+}
+
+async function pintarActualizacion() {
+  const a = await api.estado_actualizacion();
+  const estado = $("act-estado"), nov = $("novedad");
+  const textos = {
+    apagado: "Búsqueda automática desactivada.", buscando: "Buscando…", al_dia: `Tienes la versión más reciente (${a.version || ""}).`,
+    error: "No se pudo consultar: revisa tu conexión a internet e inténtalo más tarde.",
+  };
+  if (textos[a.fase] !== undefined) {
+    estado.textContent = textos[a.fase];
+    nov.classList.add("oculto");
+    if (a.fase !== "buscando") clearInterval(sondeoAct);
+    return;
+  }
+  // Hay una versión nueva: descargando, lista o disponible (fuera de Windows)
+  nov.classList.remove("oculto");
+  $("nov-titulo").textContent = `Hay una versión nueva: Nebula Defender ${a.version}`;
+  $("nov-notas").replaceChildren(...(a.notas || []).map((n) => { const li = document.createElement("li"); li.textContent = n; return li; }));
+  $("btn-nov-notas").classList.toggle("oculto", !(a.notas || []).length);
+  const barra = $("nov-barra");
+  if (a.fase === "descargando") {
+    const pct = a.total ? Math.min(100, Math.round((a.hechos / a.total) * 100)) : 0;
+    $("nov-detalle").textContent = a.total ? `Descargando… ${pct} % (${mb(a.hechos)} de ${mb(a.total)} MB)` : "Descargando…";
+    barra.classList.remove("oculto");
+    $("nov-relleno").style.width = `${pct}%`;
+    $("btn-instalar").disabled = true;
+    estado.textContent = `Descargando la versión ${a.version}…`;
+  } else if (a.fase === "lista") {
+    $("nov-detalle").textContent = "Ya está descargada y verificada. Se instala en unos segundos; tu historial se conserva.";
+    barra.classList.add("oculto");
+    $("btn-instalar").disabled = false;
+    $("btn-instalar").textContent = "Instalar ahora";
+    estado.textContent = `Versión ${a.version} lista para instalar.`;
+    clearInterval(sondeoAct);
+  } else {
+    $("nov-detalle").textContent = "Descárgala desde la página de Nebula Defender.";
+    barra.classList.add("oculto");
+    $("btn-instalar").disabled = false;
+    $("btn-instalar").textContent = "Abrir la página";
+    $("btn-instalar").dataset.url = a.pagina || "https://vestasecurity.date/aplicaciones/nebula-defender/";
+    estado.textContent = `Versión ${a.version} disponible.`;
+    clearInterval(sondeoAct);
+  }
+}
+
+async function instalar() {
+  const b = $("btn-instalar");
+  if (b.dataset.url) { api.abrir_enlace(b.dataset.url); return; }
+  if (sondeo) { $("nov-detalle").textContent = "Espera a que termine la revisión en curso y vuelve a intentarlo."; return; }
+  b.disabled = true;
+  const ok = await api.instalar_actualizacion();
+  $("nov-detalle").textContent = ok ? "Instalando… Nebula Defender se cerrará y se abrirá de nuevo." : "No se pudo abrir el instalador. Inténtalo de nuevo.";
+  if (!ok) b.disabled = false;
+}
+
 /* ---------- historial ---------- */
 async function cargarHistorial() {
   const lista = await api.historial();
@@ -196,6 +263,10 @@ function enlazar() {
     });
   }
   $("btn-revisar").addEventListener("click", () => empezar(modoElegido()));
+  $("btn-instalar").addEventListener("click", instalar);
+  $("btn-nov-notas").addEventListener("click", () => $("nov-notas").classList.toggle("oculto"));
+  $("btn-buscar-act").addEventListener("click", () => vigilarActualizacion(true));
+  $("chk-auto").addEventListener("change", async (e) => { await api.ajustar_actualizaciones(e.target.checked); vigilarActualizacion(false); });
   $("btn-probar").addEventListener("click", () => empezar("prueba"));
   $("btn-cancelar").addEventListener("click", () => { api.cancelar(); $("btn-cancelar").disabled = true; $("esc-titulo").textContent = "Cancelando…"; });
   $("btn-otra").addEventListener("click", () => mostrar("v-inicio"));
@@ -239,6 +310,12 @@ function apiDeEjemplo() {
     },
     cancelar: async () => {}, historial: async () => [], ver: async () => ejemplo, borrar_historial: async () => 0,
     guardar_informe: async () => "", abrir_enlace: async () => true,
+    buscar_actualizacion: async () => true, ajustar_actualizaciones: async (v) => v, instalar_actualizacion: async () => true,
+    estado_actualizacion: async () => {
+      const s = (Date.now() - t0) / 1000;
+      const base = { version: "0.3.0", notas: ["Revisión programada cada semana.", "Informe en PDF."] };
+      return s < 3 ? { fase: "descargando", hechos: Math.floor(s * 4e6), total: 12.8e6, ...base } : { fase: "lista", ...base };
+    },
   };
 }
 
@@ -250,6 +327,7 @@ async function arrancar(a) {
   // Los botones se activan cuando el puente con Python ya responde (tarda unos segundos al abrir).
   $("btn-revisar").disabled = false;
   $("btn-probar").disabled = false;
+  vigilarActualizacion(false);
   const vista = new URLSearchParams(location.search).get("vista");  // solo para capturas de diseño
   if (vista === "resultado") pintarResultado((await api.ver("x")), 4.2);
   else if (vista === "historial") { await cargarHistorial(); mostrar("v-historial"); }

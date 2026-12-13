@@ -16,20 +16,61 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-from .. import __version__, explicar, informe_html
+from .. import __version__, actualizar, explicar, informe_html
 from ..modelo import Resultado, _ahora
 from ..yara_motor import MotorYara
 
 UI = Path(__file__).resolve().parent / "ui"
 ENLACES_PERMITIDOS = ("https://vestasecurity.date/", "https://github.com/s-Nebula/")
 MAX_HISTORIAL = 50
+AUMID = "FORBIDDEN.NebulaDefender"  # el mismo que pone el instalador en el acceso del menú Inicio
+
+
+def notificar(titulo: str, texto: str) -> None:
+    """Notificación de Windows (la que sale abajo a la derecha). Usa PowerShell
+    de Windows para no cargar librerías de WinRT; si falla, no pasa nada."""
+    if os.name != "nt":
+        return
+    import base64
+    from xml.sax.saxutils import escape
+
+    xml = (f"<toast><visual><binding template='ToastGeneric'><text>{escape(titulo)}</text>"
+           f"<text>{escape(texto)}</text></binding></visual></toast>")
+    ps = ("[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;"
+          "[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime]>$null;"
+          "$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('" + xml.replace("'", "''") + "');"
+          "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('" + AUMID + "')"
+          ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+    try:
+        subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+                          "-EncodedCommand", base64.b64encode(ps.encode("utf-16-le")).decode()],
+                         creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def carpeta_base() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
+    return Path(base) / "NebulaDefender"
 
 
 def carpeta_datos() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
-    d = Path(base) / "NebulaDefender" / "historial"
+    d = carpeta_base() / "historial"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def leer_ajustes() -> dict:
+    try:
+        a = json.loads((carpeta_base() / "ajustes.json").read_text(encoding="utf-8"))
+        return a if isinstance(a, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def guardar_ajustes(a: dict) -> None:
+    carpeta_base().mkdir(parents=True, exist_ok=True)
+    (carpeta_base() / "ajustes.json").write_text(json.dumps(a), encoding="utf-8")
 
 
 def _plataforma():
@@ -59,6 +100,8 @@ class Api:
         self._yara: MotorYara | None = None
         self._ultimo: dict | None = None
         self._estado = {"fase": "inactivo"}
+        self._act = {"fase": "inactivo"}  # buscando · al_dia · descargando · lista · error · apagado
+        self._hilo_act: threading.Thread | None = None
 
     # ---------- información ----------
     def info(self) -> dict:
@@ -69,6 +112,7 @@ class Api:
             "yara": self._motor().activo,
             "windows": os.name == "nt",
             "ultimo": self._resumen_ultimo(),
+            "auto_actualizar": self._auto_actualizar(),
         }
 
     def _motor(self) -> MotorYara:
@@ -148,6 +192,82 @@ class Api:
         time.sleep(0.4)
         return p
 
+    # ---------- actualizaciones ----------
+    def _auto_actualizar(self) -> bool:
+        return leer_ajustes().get("auto_actualizar", True)
+
+    def ajustar_actualizaciones(self, activo: bool) -> bool:
+        a = leer_ajustes()
+        a["auto_actualizar"] = bool(activo)
+        guardar_ajustes(a)
+        if activo:
+            self.buscar_actualizacion()
+        return bool(activo)
+
+    def buscar_actualizacion(self, manual: bool = False) -> bool:
+        """Busca y, si hay una versión nueva, la descarga en segundo plano.
+        Se llama al abrir la ventana (si está activado) o desde «Acerca de»."""
+        if not manual and not self._auto_actualizar():
+            with self._lock:
+                self._act = {"fase": "apagado"}
+            return False
+        with self._lock:
+            if self._hilo_act and self._hilo_act.is_alive():
+                return False
+            self._act = {"fase": "buscando"}
+            self._hilo_act = threading.Thread(target=self._trabajar_actualizacion, daemon=True)
+            self._hilo_act.start()
+        return True
+
+    def _trabajar_actualizacion(self) -> None:
+        try:
+            info = actualizar.buscar()
+            if info is None:
+                with self._lock:
+                    self._act = {"fase": "al_dia", "version": __version__}
+                return
+            publico = {k: info[k] for k in ("version", "fecha", "notas", "bytes")}
+            with self._lock:
+                self._act = {"fase": "descargando", "hechos": 0, "total": info["bytes"], **publico}
+            if os.name != "nt":  # el instalador es solo para Windows
+                with self._lock:
+                    self._act = {"fase": "disponible", **publico}
+                return
+
+            def prog(hechos: int, total: int) -> None:
+                with self._lock:
+                    self._act.update(hechos=hechos, total=total)
+
+            ruta = actualizar.descargar(info, carpeta_base() / "actualizaciones", progreso=prog)
+            with self._lock:
+                self._act = {"fase": "lista", "ruta": str(ruta), **publico}
+            notificar(f"Nebula Defender {info['version']} está lista",
+                      "Se descargó y se verificó la actualización. Ábrela desde la ventana con «Instalar ahora».")
+        except Exception as e:  # sin internet, web caída, etc.: no molesta al usuario
+            with self._lock:
+                self._act = {"fase": "error", "error": f"{type(e).__name__}: {e}"}
+
+    def estado_actualizacion(self) -> dict:
+        with self._lock:
+            e = dict(self._act)
+        e.pop("ruta", None)
+        return e
+
+    def instalar_actualizacion(self) -> bool:
+        """Abre el instalador ya verificado en modo silencioso y cierra la
+        ventana. El instalador reemplaza los archivos y vuelve a abrir el programa."""
+        with self._lock:
+            ruta = self._act.get("ruta") if self._act.get("fase") == "lista" else None
+        if not ruta or os.name != "nt" or not Path(ruta).is_file():
+            return False
+        if self._hilo and self._hilo.is_alive():
+            return False  # no interrumpir una revisión
+        subprocess.Popen([ruta, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/ACTUALIZAR=1"],
+                         creationflags=0x00000008 | 0x00000200, close_fds=True)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+        if self.ventana is not None:
+            threading.Timer(0.3, self.ventana.destroy).start()
+        return True
+
     # ---------- historial ----------
     def _guardar_historial(self, datos: dict) -> None:
         d = carpeta_datos()
@@ -217,6 +337,11 @@ class Api:
 
 def main() -> int:
     import webview
+
+    if os.name == "nt":  # agrupa la ventana con el acceso directo y permite notificaciones de Windows
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(AUMID)
 
     api = Api()
     api.ventana = webview.create_window(

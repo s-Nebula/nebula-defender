@@ -40,6 +40,8 @@ La ventana tiene dos botones: **Revisar mi equipo** (rápida o a fondo) y **Prob
 
 Necesita Microsoft Edge WebView2, que ya viene en Windows 11 y en casi todos los Windows 10 al día. Si falta, el instalador avisa y abre la página de descarga.
 
+**Actualizaciones.** Al abrirse, la ventana consulta si hay una versión nueva (una petición a `vestasecurity.date` que no envía datos del equipo). Si la hay, la descarga del release de GitHub, comprueba su huella SHA-256 contra la publicada en la web y avisa con una notificación; «Instalar ahora» la instala y vuelve a abrir el programa. Se desactiva en «Acerca de».
+
 La herramienta de terminal también queda instalada: `C:\Program Files\Nebula Defender\nebula-defender.exe`.
 
 > El instalador todavía no está firmado digitalmente, así que Windows SmartScreen puede advertir al abrirlo («Más información» → «Ejecutar de todas formas»). Puedes comprobar su huella SHA-256 con la que aparece en el release.

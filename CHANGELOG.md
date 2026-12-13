@@ -10,6 +10,7 @@ Versión para usuarios normales en Windows.
 - **Revisión a fondo** (`--profundo` en la terminal): reglas YARA en toda la memoria privada legible; si la firma está en memoria de datos (no de código) baja de gravedad.
 - El escaneo informa el progreso y se puede cancelar; no revisa los procesos hijos de la propia ventana.
 - `nebula-defender.exe` (terminal) sigue incluido para usuarios avanzados.
+- **Actualizaciones automáticas**: al abrirse consulta `vestasecurity.date/aplicaciones/nebula-defender/actualizacion.json`; si hay versión nueva la descarga en segundo plano (solo desde el release de GitHub, con huella SHA-256 verificada), muestra el aviso en la ventana y una notificación de Windows, y se instala con «Instalar ahora» sin perder el historial. Se puede desactivar en «Acerca de».
 
 ## 0.1.0 — 2026-12-13
 

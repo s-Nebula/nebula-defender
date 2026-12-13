@@ -45,17 +45,25 @@ Source: "dist\NebulaDefender\*"; DestDir: "{app}"; Flags: ignoreversion recurses
 Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Nebula Defender"; Filename: "{app}\NebulaDefender.exe"; Comment: "Revisa la memoria de tu equipo"
+Name: "{group}\Nebula Defender"; Filename: "{app}\NebulaDefender.exe"; Comment: "Revisa la memoria de tu equipo"; AppUserModelID: "FORBIDDEN.NebulaDefender"
 Name: "{group}\Desinstalar Nebula Defender"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Nebula Defender"; Filename: "{app}\NebulaDefender.exe"; Tasks: escritorio; Comment: "Revisa la memoria de tu equipo"
 
 [Run]
 Filename: "{app}\NebulaDefender.exe"; Description: "Abrir Nebula Defender"; Flags: nowait postinstall skipifsilent shellexec
+; Actualización desde la propia app (/ACTUALIZAR=1, modo silencioso): la vuelve a abrir al terminar.
+Filename: "{app}\NebulaDefender.exe"; Flags: nowait shellexec; Check: EsActualizacion
 
 [UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\NebulaDefender\actualizaciones"
 Type: filesandordirs; Name: "{app}\_internal\__pycache__"
 
 [Code]
+function EsActualizacion(): Boolean;
+begin
+  Result := ExpandConstant('{param:ACTUALIZAR|0}') = '1';
+end;
+
 { La ventana usa Microsoft Edge WebView2, que trae Windows 11 y casi todos los Windows 10 al día. }
 function WebView2Instalado(): Boolean;
 var v: String;
