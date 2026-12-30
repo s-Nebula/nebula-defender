@@ -13,13 +13,13 @@ Hecho por [Nebula Auditor](https://vestasecurity.date/aplicaciones/nebula-defend
 | Programa PE (o ELF) completo cargado en memoria que no viene de ningún archivo, aunque le hayan borrado la cabecera «MZ» | crítica | T1620 |
 | *Process hollowing*: la imagen del proceso según el PEB no es la de ningún archivo | crítica | T1055.012 |
 | La imagen en memoria es de otro archivo distinto al del proceso (doppelgänging, herpaderping, ghosting) | alta | T1055.013 |
-| Memoria privada ejecutable, sobre todo si además es escribible (RWX) | alta / media | T1055 |
+| Memoria privada ejecutable, sobre todo si además es escribible (RWX) | media / baja | T1055 |
 | Hilos que arrancan en memoria sin archivo detrás | alta | T1055 |
 | AMSI o ETW parcheados en memoria (`AmsiScanBuffer`, `EtwEventWrite`…) | alta | T1562.001 |
 | Linux: programa que corre desde `memfd`, binario borrado mientras corre, `LD_PRELOAD` | alta / media | T1620, T1574.006 |
 | Reglas YARA (Meterpreter, Cobalt Strike, Mimikatz, Sliver, shellcode típico) sobre las regiones sospechosas, o sobre toda la memoria privada en la revisión a fondo | según la regla | — |
 
-Para no llenar el informe de ruido, baja la gravedad cuando el proceso tiene un compilador JIT (navegadores, .NET, Java, Node, PowerShell) o cuando la misma región se repite idéntica muchas veces (trampolines del sistema). Un hilo vivo dentro de una región sospechosa la sube.
+Para no llenar el informe de ruido, una región ejecutable sin archivo **por sí sola** es una señal débil: en Windows la generan muchos procesos legítimos (los efectos de audio de `audiodg`, apps del sistema como `RuntimeBroker` o `LockApp`, y los compiladores JIT), así que no pasa de gravedad media y nunca dispara por sí misma la alerta de «posible ataque». Lo que eleva la gravedad es la corroboración: una cabecera PE (crítica), **un hilo vivo que arranca dentro de esa región** (la sube a alta, o a crítica si además es RWX) o una firma YARA. Además baja aún más cuando el proceso tiene un compilador JIT (navegadores, .NET, Java, Node, PowerShell) o cuando la misma región se repite idéntica muchas veces (trampolines del sistema).
 
 ## Cómo funciona
 

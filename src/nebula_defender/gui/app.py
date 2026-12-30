@@ -335,6 +335,19 @@ class Api:
         return False
 
 
+def _carpeta_webview() -> str:
+    """Perfil persistente y propio de WebView2.
+
+    Antes se abría con `private_mode=True`, que crea un entorno WebView2 nuevo en un
+    temporal y lo destruye al cerrar: cada apertura paga ese coste y, con la app
+    elevada por UAC, esa rotación de perfil es la causa más probable del cuelgue
+    intermitente al iniciar. Reutilizar una carpeta propia (no la de tu navegador
+    Edge) hace el arranque constante y evita ese problema."""
+    d = carpeta_base() / "webview"
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d)
+
+
 def main() -> int:
     import webview
 
@@ -348,7 +361,10 @@ def main() -> int:
         "Nebula Defender", str(UI / "index.html"), js_api=api, width=1080, height=740, min_size=(900, 620),
         background_color="#0E1014",
     )
-    webview.start(http_server=True, private_mode=True)
+    arranque = dict(http_server=True, private_mode=False, storage_path=_carpeta_webview())
+    if os.name == "nt":  # fija el backend Edge WebView2 para no caer en un respaldo lento
+        arranque["gui"] = "edgechromium"
+    webview.start(**arranque)
     return 0
 
 

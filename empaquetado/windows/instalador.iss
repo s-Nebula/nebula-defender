@@ -1,7 +1,7 @@
 ; Instalador de Nebula Defender (Inno Setup 6).
 ; Compilar en Windows después de PyInstaller:
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" instalador.iss
-#define Version "0.2.0"
+#define Version "0.2.1"
 
 [Setup]
 AppId={{6F1C2B9E-4D7A-4E7B-9C1A-5B2D8E0F3A61}

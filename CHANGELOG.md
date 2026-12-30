@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.2.1 — 2026-12-30
+
+Menos falsos positivos y arranque más estable de la ventana.
+
+- **Menos ruido en memoria ejecutable.** Una región ejecutable sin archivo detrás, por sí sola, ya no se marca como «alta» ni dispara la alerta de «posible ataque»: queda en «media» (privada RWX) o «baja» (solo ejecutable, o memoria compartida). En Windows esa señal la generan muchos procesos legítimos (`audiodg` con sus efectos de audio, apps UWP como `RuntimeBroker`/`LockApp`, compiladores JIT).
+- La gravedad sube solo con **corroboración**: cabecera PE (crítica), un hilo vivo que arranca dentro de la región (alta, o crítica si es RWX) o una firma YARA. Un implante real con hilo inyectado sigue saliendo como crítico; una máquina sana deja de reportar «ataque».
+- **Arranque de la ventana más rápido y estable.** Se dejó de abrir WebView2 en modo privado (que creaba y destruía un perfil temporal en cada apertura) y ahora usa un perfil persistente propio en `%LOCALAPPDATA%\NebulaDefender\webview`, con el backend Edge WebView2 fijado. El arranque pasa a ser constante y se evita la rotación de perfil que, con la app elevada, causaba cuelgues intermitentes al iniciar.
+
 ## 0.2.0 — 2026-12-13
 
 Versión para usuarios normales en Windows.

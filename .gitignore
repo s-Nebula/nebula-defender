@@ -7,3 +7,7 @@ dist/
 volcados/
 *.bin
 informe*.json
+
+# Artefactos de empaquetado (PyInstaller / Inno Setup)
+salida/
+empaquetado/windows/LICENSE.txt

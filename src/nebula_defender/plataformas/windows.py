@@ -133,16 +133,28 @@ def _escanear_proceso(p: w.Proceso, res: Resultado, tids: list[int], referencias
                            "Cobalt Strike, Meterpreter y otros implantes.")
             else:
                 tipo = "memoria-compartida-ejecutable" if compartida else "memoria-privada-ejecutable"
-                grav = "alta" if r.rwx else "media"
+                # Una región ejecutable sin archivo, POR SÍ SOLA, es una señal DÉBIL: en
+                # Windows la generan muchos procesos legítimos (los efectos de audio que
+                # carga audiodg, apps UWP como RuntimeBroker o LockApp, compiladores JIT),
+                # y que sea RWX no basta para afirmar que hay un ataque. Por eso el
+                # hallazgo «a secas» se queda en «media» como mucho. Lo que de verdad
+                # delata un implante —una cabecera PE (arriba, crítica), un hilo que
+                # arranca en esta región (paso 4, que la vuelve a subir) o una firma YARA—
+                # es lo que eleva la gravedad; sin esa corroboración no se grita «ataque».
                 if compartida:
-                    grav = bajar(grav)
+                    grav = "baja"  # memoria compartida ejecutable: casi siempre benigna
+                else:
+                    grav = "media" if r.rwx else "baja"
                 titulo = ("Memoria compartida ejecutable" if compartida else "Memoria ejecutable sin archivo") + (
                     " y escribible (RWX)" if r.rwx else "")
-                detalle = "Región con permiso de ejecución que no pertenece a ninguna DLL ni EXE: ahí suele vivir el shellcode inyectado."
+                detalle = ("Región con permiso de ejecución que no pertenece a ninguna DLL ni EXE. Por sí sola no es "
+                           "concluyente: el código inyectado suele dejar además un hilo arrancando aquí, una cabecera PE "
+                           "o una firma conocida. Sin eso, en Windows casi siempre es memoria legítima (audio, apps del "
+                           "sistema, JIT).")
                 mitre = "T1055"
                 if jit:
                     grav = bajar(grav, 2)
-                    detalle += " El proceso tiene un compilador JIT (navegador, .NET, Java, Node), así que puede ser normal."
+                    detalle += " Además el proceso tiene un compilador JIT (navegador, .NET, Java, Node): es esperable."
                 elif cabeza[:64] in repetidas:
                     grav = bajar(grav, 2)
                     detalle += (f" Hay {repetidas[cabeza[:64]]} regiones con el mismo contenido en este proceso: es el patrón de "
@@ -188,8 +200,11 @@ def _escanear_proceso(p: w.Proceso, res: Resultado, tids: list[int], referencias
                        "Es la forma más común de ejecutar código inyectado (CreateRemoteThread).")
             if previo:
                 detalle += f" Es la misma región del hallazgo «{previo.titulo}»."
-                if previo.orden > 0:  # sube a crítica la región marcada: hay un hilo vivo allí
-                    previo.gravedad = "crítica" if previo.gravedad == "alta" else "alta"
+                # Un hilo vivo dentro de una región sin archivo es la corroboración fuerte
+                # que faltaba: eleva ese hallazgo a alta, o a crítica si además la región
+                # es escribible (RWX), el patrón clásico del shellcode inyectado.
+                if previo.orden > 0:
+                    previo.gravedad = "crítica" if r.rwx else "alta"
             nuevo("hilo-sin-modulo", "Hilo que arranca en memoria sin archivo", grav, detalle, "T1055", r,
                   analisis.vista_previa(w.leer(h, inicio, 64)), dir_=inicio)
 
